@@ -1,0 +1,305 @@
+<!DOCTYPE html><html lang="ko-KR" data-mode="dark" ><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8"><meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f7f7"><meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1b1b1e"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="viewport" content="width=device-width, user-scalable=no initial-scale=1, shrink-to-fit=no, viewport-fit=cover" ><meta name="generator" content="Jekyll v4.4.1" /><meta property="og:title" content="Go 스케줄러 GMP 모델에 대해" /><meta property="og:locale" content="ko_KR" /><meta name="description" content="최근 회사에서 Golang 을 활발하게 사용하고 있는데, Go 언어의 가장 강력한 특징 중 하나는 고루틴(goroutine)을 통한 경량 동시성이다. go 키워드 하나로 수천, 수만 개의 동시 작업을 생성할 수 있는 것은 Go 런타임의 스케줄러 덕분이다. 공부 차원에서 이 글에서는 Go 스케줄러의 핵심인 GMP 모델의 내부 동작 원리를 살펴보고 정리한다." /><meta property="og:description" content="최근 회사에서 Golang 을 활발하게 사용하고 있는데, Go 언어의 가장 강력한 특징 중 하나는 고루틴(goroutine)을 통한 경량 동시성이다. go 키워드 하나로 수천, 수만 개의 동시 작업을 생성할 수 있는 것은 Go 런타임의 스케줄러 덕분이다. 공부 차원에서 이 글에서는 Go 스케줄러의 핵심인 GMP 모델의 내부 동작 원리를 살펴보고 정리한다." /><link rel="canonical" href="https://blog.jangdaw.it/posts/go-scheduler-internals/" /><meta property="og:url" content="https://blog.jangdaw.it/posts/go-scheduler-internals/" /><meta property="og:site_name" content="David’s tech blog" /><meta property="og:type" content="article" /><meta property="article:published_time" content="2024-06-01T00:00:00+09:00" /><meta name="twitter:card" content="summary" /><meta property="twitter:title" content="Go 스케줄러 GMP 모델에 대해" /><meta name="google-site-verification" content="-1qWyBGSOHrgveoJ1qU7bTALt0m0Cg-yuHpBYEZmk44" /> <script type="application/ld+json"> {"@context":"https://schema.org","@type":"BlogPosting","dateModified":"2026-03-29T16:24:47+09:00","datePublished":"2024-06-01T00:00:00+09:00","description":"최근 회사에서 Golang 을 활발하게 사용하고 있는데, Go 언어의 가장 강력한 특징 중 하나는 고루틴(goroutine)을 통한 경량 동시성이다. go 키워드 하나로 수천, 수만 개의 동시 작업을 생성할 수 있는 것은 Go 런타임의 스케줄러 덕분이다. 공부 차원에서 이 글에서는 Go 스케줄러의 핵심인 GMP 모델의 내부 동작 원리를 살펴보고 정리한다.","headline":"Go 스케줄러 GMP 모델에 대해","mainEntityOfPage":{"@type":"WebPage","@id":"https://blog.jangdaw.it/posts/go-scheduler-internals/"},"url":"https://blog.jangdaw.it/posts/go-scheduler-internals/"}</script><title>Go 스케줄러 GMP 모델에 대해 | David's tech blog</title><link rel="apple-touch-icon" sizes="180x180" href="/assets/img/favicons/apple-touch-icon.png"><link rel="icon" type="image/png" sizes="32x32" href="/assets/img/favicons/favicon-32x32.png"><link rel="icon" type="image/png" sizes="16x16" href="/assets/img/favicons/favicon-16x16.png"><link rel="manifest" href="/assets/img/favicons/site.webmanifest"><link rel="shortcut icon" href="/assets/img/favicons/favicon.ico"><meta name="apple-mobile-web-app-title" content="David's tech blog"><meta name="application-name" content="David's tech blog"><meta name="msapplication-TileColor" content="#da532c"><meta name="msapplication-config" content="/assets/img/favicons/browserconfig.xml"><meta name="theme-color" content="#ffffff"><link rel="preconnect" href="https://fonts.googleapis.com" ><link rel="dns-prefetch" href="https://fonts.googleapis.com" ><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="dns-prefetch" href="https://fonts.gstatic.com" crossorigin><link rel="preconnect" href="https://fonts.googleapis.com" ><link rel="dns-prefetch" href="https://fonts.googleapis.com" ><link rel="preconnect" href="https://cdn.jsdelivr.net" ><link rel="dns-prefetch" href="https://cdn.jsdelivr.net" ><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lato&family=Source+Sans+Pro:wght@400;600;700;900&display=swap"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4/dist/css/bootstrap.min.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.11.2/css/all.min.css"><link rel="stylesheet" href="/assets/css/style.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/tocbot@4.20.1/dist/tocbot.min.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/magnific-popup@1/dist/magnific-popup.min.css"> <script src="https://cdn.jsdelivr.net/npm/jquery@3/dist/jquery.min.js"></script><body data-topbar-visible="true"><div id="sidebar" class="d-flex flex-column align-items-end"><div class="profile-wrapper text-center"><div id="avatar"> <a href="/" class="mx-auto"> <img src="https://avatars.githubusercontent.com/u/74395374?s=400&v=4" alt="avatar" onerror="this.style.display='none'"> </a></div><div class="site-title"> <a href="/">David's tech blog</a></div><div class="site-subtitle font-italic">개발하며 배우는 것들을 기록합니다</div></div><ul class="w-100"><li class="nav-item"> <a href="/" class="nav-link"> <i class="fa-fw fas fa-home ml-xl-3 mr-xl-3 unloaded"></i> <span>홈</span> </a><li class="nav-item"> <a href="/categories/" class="nav-link"> <i class="fa-fw fas fa-stream ml-xl-3 mr-xl-3 unloaded"></i> <span>카테고리</span> </a><li class="nav-item"> <a href="/tags/" class="nav-link"> <i class="fa-fw fas fa-tag ml-xl-3 mr-xl-3 unloaded"></i> <span>태그</span> </a><li class="nav-item"> <a href="/archives/" class="nav-link"> <i class="fa-fw fas fa-archive ml-xl-3 mr-xl-3 unloaded"></i> <span>아카이브</span> </a><li class="nav-item"> <a href="/about/" class="nav-link"> <i class="fa-fw fas fa-info-circle ml-xl-3 mr-xl-3 unloaded"></i> <span>정보</span> </a></ul><div class="sidebar-bottom mt-auto d-flex flex-wrap justify-content-center align-items-center"> <a href="https://github.com/david02324" aria-label="github" target="_blank" rel="noopener noreferrer"> <i class="fab fa-github"></i> </a> <a href="javascript:location.href = 'mailto:' + ['jangdawit','gmail.com'].join('@')" aria-label="email" > <i class="fas fa-envelope"></i> </a> <a href="/feed.xml" aria-label="rss" > <i class="fas fa-rss"></i> </a></div></div><div id="topbar-wrapper"><div id="topbar" class="container d-flex align-items-center justify-content-between h-100 pl-3 pr-3 pl-md-4 pr-md-4"> <span id="breadcrumb"> <span> <a href="/"> 홈 </a> </span> <span>Go 스케줄러 GMP 모델에 대해</span> </span> <i id="sidebar-trigger" class="fas fa-bars fa-fw"></i><div id="topbar-title"> 포스트</div><i id="search-trigger" class="fas fa-search fa-fw"></i> <span id="search-wrapper" class="align-items-center"> <i class="fas fa-search fa-fw"></i> <input class="form-control" id="search-input" type="search" aria-label="search" autocomplete="off" placeholder="검색..."> </span> <span id="search-cancel" >취소</span></div></div><div id="main-wrapper" class="d-flex justify-content-center"><div id="main" class="container pl-xl-4 pr-xl-4"><div class="row"><div id="core-wrapper" class="col-12 col-lg-11 col-xl-9 pr-xl-4"><div class="post pl-1 pr-1 pl-md-2 pr-md-2"><h1 data-toc-skip>Go 스케줄러 GMP 모델에 대해</h1><div class="post-meta text-muted"> <span> 게시 <em class="" data-ts="1717167600" data-df="YYYY/MM/DD" data-toggle="tooltip" data-placement="bottom"> 2024/06/01 </em> </span> <span> 업데이트 <em class="" data-ts="1774769087" data-df="YYYY/MM/DD" data-toggle="tooltip" data-placement="bottom"> 2026/03/29 </em> </span><div class="d-flex justify-content-between"> <span> By <em> <a href="https://github.com/david02324">David</a> </em> </span><div> <span class="readtime" data-toggle="tooltip" data-placement="bottom" title="3327 단어"> <em>18 분</em>읽는 시간</span></div></div></div><div class="post-content"><p>최근 회사에서 Golang 을 활발하게 사용하고 있는데, Go 언어의 가장 강력한 특징 중 하나는 고루틴(goroutine)을 통한 경량 동시성이다. <code class="language-plaintext highlighter-rouge">go</code> 키워드 하나로 수천, 수만 개의 동시 작업을 생성할 수 있는 것은 Go 런타임의 스케줄러 덕분이다. 공부 차원에서 이 글에서는 Go 스케줄러의 핵심인 GMP 모델의 내부 동작 원리를 살펴보고 정리한다.</p><h2 id="자체-스케쥴러-왜-필요한데"><span class="mr-2">자체 스케쥴러? 왜 필요한데</span><a href="#자체-스케쥴러-왜-필요한데" class="anchor text-muted"><i class="fas fa-hashtag"></i></a></h2><p>OS 스레드를 직접 사용하면 되지 않을까? 몇 가지 이유로 Go는 자체 스케줄러를 구현했다.</p><ol><li>OS 스레드는 비싸다. 스레드 하나당 기본 스택 크기가 1~8MB인 반면, 고루틴은 초기 스택이 2KB에 불과하다. 필요에 따라 동적으로 늘어난다.<li>컨텍스트 스위칭 비용도 문제다. OS 스레드 간 전환은 커널 모드 진입이 필요하지만, 고루틴 전환은 유저 스페이스에서 일어난다.<li>그리고 Go의 채널이나 select 같은 언어 수준 동시성 프리미티브를 OS 스케줄러가 이해할 수 없다는 근본적인 한계가 있다.</ol><p>초기 Go(1.0)는 단일 OS 스레드에서 모든 고루틴을 멀티플렉싱하는 단순한 모델을 사용했다고 한다. Go 1.1에서 Dmitry Vyukov가 설계한 현재의 GMP 모델이 도입되면서 멀티코어 활용이 가능해졌다.</p><h2 id="gmp-모델의-세-가지-구성-요소"><span class="mr-2">GMP 모델의 세 가지 구성 요소</span><a href="#gmp-모델의-세-가지-구성-요소" class="anchor text-muted"><i class="fas fa-hashtag"></i></a></h2><p>Go 스케줄러는 세 가지 핵심 엔티티로 구성된다.</p><h3 id="g-goroutine"><span class="mr-2">G (Goroutine)</span><a href="#g-goroutine" class="anchor text-muted"><i class="fas fa-hashtag"></i></a></h3><p>실행할 작업 단위다. 각 G는 자체 스택, instruction pointer, 그리고 스케줄링에 필요한 메타데이터를 가진다.</p><div class="language-go highlighter-rouge"><div class="code-header"> <span data-label-text="Go"><i class="fas fa-code small"></i></span> <button aria-label="copy" data-title-succeed="복사되었습니다!"><i class="far fa-clipboard"></i></button></div><div class="highlight"><code><table class="rouge-table"><tbody><tr><td class="rouge-gutter gl"><pre class="lineno">1
+2
+3
+4
+5
+6
+7
+8
+9
+</pre><td class="rouge-code"><pre><span class="c">// runtime/runtime2.go (simplified)</span>
+<span class="k">type</span> <span class="n">g</span> <span class="k">struct</span> <span class="p">{</span>
+    <span class="n">stack</span>       <span class="n">stack</span>   <span class="c">// 스택 메모리 범위</span>
+    <span class="n">stackguard0</span> <span class="kt">uintptr</span> <span class="c">// 스택 오버플로우 검사용</span>
+    <span class="n">m</span>           <span class="o">*</span><span class="n">m</span>      <span class="c">// 현재 실행 중인 M</span>
+    <span class="n">sched</span>       <span class="n">gobuf</span>   <span class="c">// 스케줄링 컨텍스트 (SP, PC 등)</span>
+    <span class="n">atomicstatus</span> <span class="kt">uint32</span> <span class="c">// 고루틴 상태</span>
+    <span class="n">goid</span>         <span class="kt">int64</span>  <span class="c">// 고루틴 ID</span>
+<span class="p">}</span>
+</pre></table></code></div></div><p>고루틴은 다음과 같은 상태를 가진다:</p><div class="table-wrapper"><table><thead><tr><th>상태<th>설명<tbody><tr><td><code class="language-plaintext highlighter-rouge">_Gidle</code><td>방금 할당됨, 아직 초기화되지 않음<tr><td><code class="language-plaintext highlighter-rouge">_Grunnable</code><td>실행 큐에 있음, 아직 실행되지 않음<tr><td><code class="language-plaintext highlighter-rouge">_Grunning</code><td>M에서 실행 중<tr><td><code class="language-plaintext highlighter-rouge">_Gsyscall</code><td>시스템 콜 수행 중<tr><td><code class="language-plaintext highlighter-rouge">_Gwaiting</code><td>채널, mutex 등에서 대기 중<tr><td><code class="language-plaintext highlighter-rouge">_Gdead</code><td>실행 완료</table></div><h3 id="m-machine--os-thread"><span class="mr-2">M (Machine = OS Thread)</span><a href="#m-machine--os-thread" class="anchor text-muted"><i class="fas fa-hashtag"></i></a></h3><p>실제 OS 스레드를 나타낸다. M은 Go 코드를 실행하려면 반드시 P를 할당받아야 한다.</p><div class="language-go highlighter-rouge"><div class="code-header"> <span data-label-text="Go"><i class="fas fa-code small"></i></span> <button aria-label="copy" data-title-succeed="복사되었습니다!"><i class="far fa-clipboard"></i></button></div><div class="highlight"><code><table class="rouge-table"><tbody><tr><td class="rouge-gutter gl"><pre class="lineno">1
+2
+3
+4
+5
+6
+7
+8
+</pre><td class="rouge-code"><pre><span class="c">// runtime/runtime2.go (simplified)</span>
+<span class="k">type</span> <span class="n">m</span> <span class="k">struct</span> <span class="p">{</span>
+    <span class="n">g0</span>      <span class="o">*</span><span class="n">g</span>     <span class="c">// 스케줄링 코드를 실행하는 특수 고루틴</span>
+    <span class="n">curg</span>    <span class="o">*</span><span class="n">g</span>     <span class="c">// 현재 실행 중인 고루틴</span>
+    <span class="n">p</span>       <span class="n">puintptr</span> <span class="c">// 연결된 P</span>
+    <span class="n">spinning</span> <span class="kt">bool</span>  <span class="c">// work stealing 중인지 여부</span>
+    <span class="n">park</span>    <span class="n">note</span>   <span class="c">// M을 재울 때 사용</span>
+<span class="p">}</span>
+</pre></table></code></div></div><p><code class="language-plaintext highlighter-rouge">g0</code>는 특별한 고루틴으로, 스케줄링 결정이나 시스템 콜 처리 등 런타임 관리 코드를 실행할 때 사용된다. 모든 M은 자신만의 <code class="language-plaintext highlighter-rouge">g0</code>를 가진다.</p><h3 id="p-processor--논리-프로세서"><span class="mr-2">P (Processor = 논리 프로세서)</span><a href="#p-processor--논리-프로세서" class="anchor text-muted"><i class="fas fa-hashtag"></i></a></h3><p>P는 Go 코드를 실행하기 위한 리소스 컨텍스트다. 로컬 실행 큐(Local Run Queue)를 보유하며, M과 G를 연결하는 중재자 역할을 한다.</p><div class="language-go highlighter-rouge"><div class="code-header"> <span data-label-text="Go"><i class="fas fa-code small"></i></span> <button aria-label="copy" data-title-succeed="복사되었습니다!"><i class="far fa-clipboard"></i></button></div><div class="highlight"><code><table class="rouge-table"><tbody><tr><td class="rouge-gutter gl"><pre class="lineno">1
+2
+3
+4
+5
+6
+7
+8
+9
+10
+11
+12
+</pre><td class="rouge-code"><pre><span class="c">// runtime/runtime2.go (simplified)</span>
+<span class="k">type</span> <span class="n">p</span> <span class="k">struct</span> <span class="p">{</span>
+    <span class="n">m</span>           <span class="n">muintptr</span>   <span class="c">// 연결된 M (없을 수 있음)</span>
+    <span class="n">runqhead</span>    <span class="kt">uint32</span>
+    <span class="n">runqtail</span>    <span class="kt">uint32</span>
+    <span class="n">runq</span>        <span class="p">[</span><span class="m">256</span><span class="p">]</span><span class="n">guintptr</span> <span class="c">// 로컬 실행 큐 (고정 크기 256)</span>
+    <span class="n">runnext</span>     <span class="n">guintptr</span>   <span class="c">// 다음에 실행할 고루틴 (우선)</span>
+    <span class="n">gFree</span>       <span class="k">struct</span> <span class="p">{</span>   <span class="c">// 재사용 가능한 dead 고루틴 풀</span>
+        <span class="n">gList</span>
+        <span class="n">n</span> <span class="kt">int32</span>
+    <span class="p">}</span>
+<span class="p">}</span>
+</pre></table></code></div></div><p>P의 개수는 <code class="language-plaintext highlighter-rouge">GOMAXPROCS</code>로 설정되며, 기본값은 사용 가능한 CPU 코어 수다.</p><p><a href="/../assets/img/go-scheduler-internals/gmp-model.svg" class="popup img-link "><img data-src="/../assets/img/go-scheduler-internals/gmp-model.svg" alt="" class="lazyload" data-proofer-ignore></a></p><h2 id="스케줄링-루프"><span class="mr-2">스케줄링 루프</span><a href="#스케줄링-루프" class="anchor text-muted"><i class="fas fa-hashtag"></i></a></h2><p>Go 스케줄러의 핵심은 <code class="language-plaintext highlighter-rouge">runtime.schedule()</code> 함수다. M이 다음에 실행할 G를 찾는 과정을 살펴보자.</p><div class="language-go highlighter-rouge"><div class="code-header"> <span data-label-text="Go"><i class="fas fa-code small"></i></span> <button aria-label="copy" data-title-succeed="복사되었습니다!"><i class="far fa-clipboard"></i></button></div><div class="highlight"><code><table class="rouge-table"><tbody><tr><td class="rouge-gutter gl"><pre class="lineno">1
+2
+3
+4
+5
+6
+7
+8
+9
+</pre><td class="rouge-code"><pre><span class="c">// runtime/proc.go (simplified pseudocode)</span>
+<span class="k">func</span> <span class="n">schedule</span><span class="p">()</span> <span class="p">{</span>
+    <span class="c">// 1. GC STW가 필요하면 대기</span>
+    <span class="c">// 2. 61번째 스케줄링마다 글로벌 큐 확인 (starvation 방지)</span>
+    <span class="c">// 3. 로컬 큐에서 G를 가져옴</span>
+    <span class="c">// 4. 없으면 findrunnable()로 다른 곳에서 찾음</span>
+    <span class="c">// 5. 찾은 G를 실행</span>
+    <span class="n">execute</span><span class="p">(</span><span class="n">gp</span><span class="p">)</span>
+<span class="p">}</span>
+</pre></table></code></div></div><h3 id="고루틴을-찾는-순서"><span class="mr-2">고루틴을 찾는 순서</span><a href="#고루틴을-찾는-순서" class="anchor text-muted"><i class="fas fa-hashtag"></i></a></h3><p><code class="language-plaintext highlighter-rouge">findrunnable()</code> 함수는 다음 순서로 실행할 고루틴을 탐색한다:</p><ol><li>현재 P의 로컬 큐에서 G를 꺼낸다<li>로컬 큐가 비었으면 글로벌 큐를 확인한다<li>epoll/kqueue 네트워크 폴러에서 준비된 G가 있는지 본다<li>그래도 없으면 다른 P의 로컬 큐에서 절반을 훔쳐온다 (Work Stealing)</ol><p>특히 61번째 스케줄링 사이클마다 글로벌 큐를 먼저 확인하는 것이 중요하다. 이는 글로벌 큐에 있는 고루틴이 무한정 기다리는 기아(starvation) 현상을 방지한다.</p><div class="language-go highlighter-rouge"><div class="code-header"> <span data-label-text="Go"><i class="fas fa-code small"></i></span> <button aria-label="copy" data-title-succeed="복사되었습니다!"><i class="far fa-clipboard"></i></button></div><div class="highlight"><code><table class="rouge-table"><tbody><tr><td class="rouge-gutter gl"><pre class="lineno">1
+2
+3
+4
+5
+6
+7
+8
+9
+10
+11
+12
+13
+14
+15
+16
+17
+18
+</pre><td class="rouge-code"><pre><span class="c">// runtime/proc.go</span>
+<span class="k">func</span> <span class="n">schedule</span><span class="p">()</span> <span class="p">{</span>
+    <span class="n">_g_</span> <span class="o">:=</span> <span class="n">getg</span><span class="p">()</span>
+
+    <span class="k">if</span> <span class="n">_g_</span><span class="o">.</span><span class="n">m</span><span class="o">.</span><span class="n">p</span><span class="o">.</span><span class="n">ptr</span><span class="p">()</span><span class="o">.</span><span class="n">schedtick</span><span class="o">%</span><span class="m">61</span> <span class="o">==</span> <span class="m">0</span> <span class="o">&amp;&amp;</span> <span class="n">sched</span><span class="o">.</span><span class="n">runqsize</span> <span class="o">&gt;</span> <span class="m">0</span> <span class="p">{</span>
+        <span class="n">lock</span><span class="p">(</span><span class="o">&amp;</span><span class="n">sched</span><span class="o">.</span><span class="n">lock</span><span class="p">)</span>
+        <span class="n">gp</span> <span class="o">=</span> <span class="n">globrunqget</span><span class="p">(</span><span class="n">_g_</span><span class="o">.</span><span class="n">m</span><span class="o">.</span><span class="n">p</span><span class="o">.</span><span class="n">ptr</span><span class="p">(),</span> <span class="m">1</span><span class="p">)</span>
+        <span class="n">unlock</span><span class="p">(</span><span class="o">&amp;</span><span class="n">sched</span><span class="o">.</span><span class="n">lock</span><span class="p">)</span>
+    <span class="p">}</span>
+    <span class="k">if</span> <span class="n">gp</span> <span class="o">==</span> <span class="no">nil</span> <span class="p">{</span>
+        <span class="n">gp</span><span class="p">,</span> <span class="n">inheritTime</span> <span class="o">=</span> <span class="n">runqget</span><span class="p">(</span><span class="n">_g_</span><span class="o">.</span><span class="n">m</span><span class="o">.</span><span class="n">p</span><span class="o">.</span><span class="n">ptr</span><span class="p">())</span>
+    <span class="p">}</span>
+    <span class="k">if</span> <span class="n">gp</span> <span class="o">==</span> <span class="no">nil</span> <span class="p">{</span>
+        <span class="n">gp</span><span class="p">,</span> <span class="n">inheritTime</span> <span class="o">=</span> <span class="n">findrunnable</span><span class="p">()</span> <span class="c">// blocks until work is available</span>
+    <span class="p">}</span>
+
+    <span class="n">execute</span><span class="p">(</span><span class="n">gp</span><span class="p">,</span> <span class="n">inheritTime</span><span class="p">)</span>
+<span class="p">}</span>
+</pre></table></code></div></div><h2 id="work-stealing"><span class="mr-2">Work Stealing</span><a href="#work-stealing" class="anchor text-muted"><i class="fas fa-hashtag"></i></a></h2><p>Work Stealing은 Go 스케줄러의 부하 분산 핵심 메커니즘이다. 한 P의 로컬 큐가 비었을 때, 다른 P의 큐에서 고루틴을 가져온다.</p><div class="language-go highlighter-rouge"><div class="code-header"> <span data-label-text="Go"><i class="fas fa-code small"></i></span> <button aria-label="copy" data-title-succeed="복사되었습니다!"><i class="far fa-clipboard"></i></button></div><div class="highlight"><code><table class="rouge-table"><tbody><tr><td class="rouge-gutter gl"><pre class="lineno">1
+2
+3
+4
+5
+6
+7
+8
+9
+10
+11
+12
+13
+14
+</pre><td class="rouge-code"><pre><span class="c">// runtime/proc.go (simplified)</span>
+<span class="k">func</span> <span class="n">stealWork</span><span class="p">(</span><span class="n">pp</span> <span class="o">*</span><span class="n">p</span><span class="p">)</span> <span class="p">(</span><span class="n">gp</span> <span class="o">*</span><span class="n">g</span><span class="p">,</span> <span class="n">inheritTime</span> <span class="kt">bool</span><span class="p">)</span> <span class="p">{</span>
+    <span class="k">for</span> <span class="n">i</span> <span class="o">:=</span> <span class="m">0</span><span class="p">;</span> <span class="n">i</span> <span class="o">&lt;</span> <span class="m">4</span><span class="p">;</span> <span class="n">i</span><span class="o">++</span> <span class="p">{</span>
+        <span class="c">// 랜덤한 P를 선택하여 큐의 절반을 훔침</span>
+        <span class="n">p2</span> <span class="o">:=</span> <span class="n">allp</span><span class="p">[</span><span class="n">fastrand</span><span class="p">()</span> <span class="o">%</span> <span class="n">gomaxprocs</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">p2</span> <span class="o">==</span> <span class="n">pp</span> <span class="p">{</span>
+            <span class="k">continue</span>
+        <span class="p">}</span>
+        <span class="k">if</span> <span class="n">gp</span> <span class="o">:=</span> <span class="n">runqsteal</span><span class="p">(</span><span class="n">pp</span><span class="p">,</span> <span class="n">p2</span><span class="p">);</span> <span class="n">gp</span> <span class="o">!=</span> <span class="no">nil</span> <span class="p">{</span>
+            <span class="k">return</span> <span class="n">gp</span><span class="p">,</span> <span class="no">false</span>
+        <span class="p">}</span>
+    <span class="p">}</span>
+    <span class="k">return</span> <span class="no">nil</span><span class="p">,</span> <span class="no">false</span>
+<span class="p">}</span>
+</pre></table></code></div></div><p>훔쳐올 때는 대상 P 로컬 큐의 <strong>절반</strong>을 가져온다. 하나만 가져오면 금방 다시 훔치러 가야 하고, 전부 가져오면 원래 P가 굶주리기 때문이다.</p><p><a href="/../assets/img/go-scheduler-internals/work-stealing.svg" class="popup img-link "><img data-src="/../assets/img/go-scheduler-internals/work-stealing.svg" alt="" class="lazyload" data-proofer-ignore></a></p><h2 id="spinning-thread"><span class="mr-2">Spinning Thread</span><a href="#spinning-thread" class="anchor text-muted"><i class="fas fa-hashtag"></i></a></h2><p>M이 실행할 고루틴을 찾지 못했을 때, 바로 잠들지 않고 <strong>spinning</strong> 상태로 잠시 대기한다. 이는 새로운 고루틴이 곧 생길 수 있기 때문에 M을 깨우는 비용을 줄이기 위함이다.</p><div class="language-go highlighter-rouge"><div class="code-header"> <span data-label-text="Go"><i class="fas fa-code small"></i></span> <button aria-label="copy" data-title-succeed="복사되었습니다!"><i class="far fa-clipboard"></i></button></div><div class="highlight"><code><table class="rouge-table"><tbody><tr><td class="rouge-gutter gl"><pre class="lineno">1
+2
+3
+4
+</pre><td class="rouge-code"><pre><span class="c">// spinning 상태의 M은 적극적으로 work를 찾는다</span>
+<span class="c">// 하지만 spinning M의 수는 제한된다:</span>
+<span class="c">// - 최대 GOMAXPROCS개의 spinning M만 허용</span>
+<span class="c">// - 실제로는 보통 idle P의 수만큼만 spinning</span>
+</pre></table></code></div></div><p>Spinning M이 없고 새로운 고루틴이 생성되면, 파킹된 M을 깨우거나 새 M을 생성해야 한다. Spinning M이 있으면 이 비용을 피할 수 있다.</p><h2 id="선점preemption"><span class="mr-2">선점(Preemption)</span><a href="#선점preemption" class="anchor text-muted"><i class="fas fa-hashtag"></i></a></h2><p>Go 1.14 이전에는 함수 호출 시 컴파일러가 삽입하는 선점 체크포인트에서만 고루틴 전환이 가능했다. 이 방식에는 치명적인 문제가 있었다.</p><div class="language-go highlighter-rouge"><div class="code-header"> <span data-label-text="Go"><i class="fas fa-code small"></i></span> <button aria-label="copy" data-title-succeed="복사되었습니다!"><i class="far fa-clipboard"></i></button></div><div class="highlight"><code><table class="rouge-table"><tbody><tr><td class="rouge-gutter gl"><pre class="lineno">1
+2
+3
+4
+5
+6
+7
+8
+</pre><td class="rouge-code"><pre><span class="c">// 이 코드는 Go 1.13 이하에서 다른 고루틴을 영원히 블록할 수 있었다</span>
+<span class="k">func</span> <span class="n">tightLoop</span><span class="p">()</span> <span class="p">{</span>
+    <span class="k">for</span> <span class="p">{</span>
+        <span class="c">// 함수 호출이 없는 무한 루프</span>
+        <span class="c">// 선점 포인트가 없어서 스케줄러가 개입 불가</span>
+        <span class="n">i</span><span class="o">++</span>
+    <span class="p">}</span>
+<span class="p">}</span>
+</pre></table></code></div></div><h3 id="비동기-선점-go-114"><span class="mr-2">비동기 선점 (Go 1.14+)</span><a href="#비동기-선점-go-114" class="anchor text-muted"><i class="fas fa-hashtag"></i></a></h3><p>Go 1.14에서 <strong>시그널 기반 비동기 선점</strong>이 도입되었다. <code class="language-plaintext highlighter-rouge">SIGURG</code> 시그널을 사용하여 실행 중인 고루틴을 강제로 중단할 수 있다.</p><p>동작 과정:</p><ol><li><code class="language-plaintext highlighter-rouge">sysmon</code> 고루틴이 10ms 이상 실행된 고루틴을 감지<li>해당 고루틴이 실행 중인 M에 <code class="language-plaintext highlighter-rouge">SIGURG</code> 시그널 전송<li>시그널 핸들러가 현재 고루틴의 컨텍스트를 저장하고 스케줄러 호출<li>스케줄러가 다른 고루틴으로 전환</ol><div class="language-go highlighter-rouge"><div class="code-header"> <span data-label-text="Go"><i class="fas fa-code small"></i></span> <button aria-label="copy" data-title-succeed="복사되었습니다!"><i class="far fa-clipboard"></i></button></div><div class="highlight"><code><table class="rouge-table"><tbody><tr><td class="rouge-gutter gl"><pre class="lineno">1
+2
+3
+4
+5
+6
+</pre><td class="rouge-code"><pre><span class="c">// runtime/signal_unix.go (simplified)</span>
+<span class="k">func</span> <span class="n">doSigPreempt</span><span class="p">(</span><span class="n">gp</span> <span class="o">*</span><span class="n">g</span><span class="p">,</span> <span class="n">ctxt</span> <span class="o">*</span><span class="n">sigctxt</span><span class="p">)</span> <span class="p">{</span>
+    <span class="c">// 현재 PC/SP를 저장하고</span>
+    <span class="c">// asyncPreempt로 점프하도록 설정</span>
+    <span class="n">ctxt</span><span class="o">.</span><span class="n">pushCall</span><span class="p">(</span><span class="n">funcPC</span><span class="p">(</span><span class="n">asyncPreempt</span><span class="p">))</span>
+<span class="p">}</span>
+</pre></table></code></div></div><p><code class="language-plaintext highlighter-rouge">SIGURG</code>를 선택한 이유가 재미있다. 이 시그널은 일반 애플리케이션에서 거의 사용되지 않고, libc에서 내부적으로 사용하지 않으며, 디버거가 중단점으로 사용하지 않기 때문이다.</p><h2 id="sysmon---시스템-모니터"><span class="mr-2">Sysmon - 시스템 모니터</span><a href="#sysmon---시스템-모니터" class="anchor text-muted"><i class="fas fa-hashtag"></i></a></h2><p><code class="language-plaintext highlighter-rouge">sysmon</code>은 독립적으로 실행되는 특별한 M으로, P 없이 동작한다. 주기적으로 시스템 상태를 점검한다.</p><div class="language-go highlighter-rouge"><div class="code-header"> <span data-label-text="Go"><i class="fas fa-code small"></i></span> <button aria-label="copy" data-title-succeed="복사되었습니다!"><i class="far fa-clipboard"></i></button></div><div class="highlight"><code><table class="rouge-table"><tbody><tr><td class="rouge-gutter gl"><pre class="lineno">1
+2
+3
+4
+5
+6
+7
+8
+9
+10
+11
+12
+13
+</pre><td class="rouge-code"><pre><span class="c">// runtime/proc.go (simplified)</span>
+<span class="k">func</span> <span class="n">sysmon</span><span class="p">()</span> <span class="p">{</span>
+    <span class="k">for</span> <span class="p">{</span>
+        <span class="c">// 초기에는 20μs마다, 최대 10ms까지 점진적으로 증가</span>
+        <span class="n">usleep</span><span class="p">(</span><span class="n">delay</span><span class="p">)</span>
+
+        <span class="c">// 1. 네트워크 폴링 (epoll/kqueue)</span>
+        <span class="c">// 2. 10ms 이상 실행 중인 고루틴 선점</span>
+        <span class="c">// 3. 오래된 syscall에서 P 회수</span>
+        <span class="c">// 4. GC가 필요한지 확인</span>
+        <span class="n">retake</span><span class="p">(</span><span class="n">now</span><span class="p">)</span>
+    <span class="p">}</span>
+<span class="p">}</span>
+</pre></table></code></div></div><h3 id="syscall-시-p-회수-handoff"><span class="mr-2">Syscall 시 P 회수 (Handoff)</span><a href="#syscall-시-p-회수-handoff" class="anchor text-muted"><i class="fas fa-hashtag"></i></a></h3><p>고루틴이 시스템 콜에 진입하면, 해당 M은 P를 놓아줄 수 있다. 시스템 콜이 오래 걸리면 <code class="language-plaintext highlighter-rouge">sysmon</code>이 P를 강제로 회수하여 다른 M에 할당한다.</p><div class="language-go highlighter-rouge"><div class="code-header"> <span data-label-text="Go"><i class="fas fa-code small"></i></span> <button aria-label="copy" data-title-succeed="복사되었습니다!"><i class="far fa-clipboard"></i></button></div><div class="highlight"><code><table class="rouge-table"><tbody><tr><td class="rouge-gutter gl"><pre class="lineno">1
+2
+3
+4
+5
+6
+7
+8
+9
+10
+11
+</pre><td class="rouge-code"><pre><span class="k">func</span> <span class="n">entersyscall</span><span class="p">()</span> <span class="p">{</span>
+    <span class="c">// P를 현재 M에 연결은 유지하되</span>
+    <span class="c">// 상태를 _Psyscall로 변경</span>
+    <span class="c">// 다른 M이 이 P를 가져갈 수 있게 됨</span>
+<span class="p">}</span>
+
+<span class="k">func</span> <span class="n">exitsyscall</span><span class="p">()</span> <span class="p">{</span>
+    <span class="c">// 원래 P를 되찾으려 시도</span>
+    <span class="c">// 실패하면 다른 idle P를 찾음</span>
+    <span class="c">// 그것도 없으면 글로벌 큐에 G를 넣고 M은 파킹</span>
+<span class="p">}</span>
+</pre></table></code></div></div><p><a href="/../assets/img/go-scheduler-internals/syscall-handoff.svg" class="popup img-link "><img data-src="/../assets/img/go-scheduler-internals/syscall-handoff.svg" alt="" class="lazyload" data-proofer-ignore></a></p><h2 id="실전에서의-스케줄러-관찰"><span class="mr-2">실전에서의 스케줄러 관찰</span><a href="#실전에서의-스케줄러-관찰" class="anchor text-muted"><i class="fas fa-hashtag"></i></a></h2><h3 id="godebugschedtrace"><span class="mr-2">GODEBUG=schedtrace</span><a href="#godebugschedtrace" class="anchor text-muted"><i class="fas fa-hashtag"></i></a></h3><p>스케줄러의 동작을 실시간으로 확인할 수 있다.</p><div class="language-bash highlighter-rouge"><div class="code-header"> <span data-label-text="Shell"><i class="fas fa-code small"></i></span> <button aria-label="copy" data-title-succeed="복사되었습니다!"><i class="far fa-clipboard"></i></button></div><div class="highlight"><code><table class="rouge-table"><tbody><tr><td class="rouge-gutter gl"><pre class="lineno">1
+2
+3
+4
+5
+</pre><td class="rouge-code"><pre><span class="nv">$ GODEBUG</span><span class="o">=</span><span class="nv">schedtrace</span><span class="o">=</span>1000 ./myapp
+SCHED 0ms: <span class="nv">gomaxprocs</span><span class="o">=</span>8 <span class="nv">idleprocs</span><span class="o">=</span>5 <span class="nv">threads</span><span class="o">=</span>5 <span class="nv">spinningthreads</span><span class="o">=</span>1
+  <span class="nv">idlethreads</span><span class="o">=</span>0 <span class="nv">runqueue</span><span class="o">=</span>0 <span class="o">[</span>0 0 0 0 0 0 0 0]
+SCHED 1000ms: <span class="nv">gomaxprocs</span><span class="o">=</span>8 <span class="nv">idleprocs</span><span class="o">=</span>0 <span class="nv">threads</span><span class="o">=</span>10 <span class="nv">spinningthreads</span><span class="o">=</span>0
+  <span class="nv">idlethreads</span><span class="o">=</span>2 <span class="nv">runqueue</span><span class="o">=</span>15 <span class="o">[</span>3 4 2 1 0 5 2 3]
+</pre></table></code></div></div><p>각 필드의 의미:</p><ul><li><code class="language-plaintext highlighter-rouge">gomaxprocs</code>: P의 수<li><code class="language-plaintext highlighter-rouge">idleprocs</code>: 유휴 P의 수<li><code class="language-plaintext highlighter-rouge">threads</code>: 생성된 총 M의 수<li><code class="language-plaintext highlighter-rouge">spinningthreads</code>: work를 찾고 있는 M의 수<li><code class="language-plaintext highlighter-rouge">runqueue</code>: 글로벌 큐에 있는 G의 수<li><code class="language-plaintext highlighter-rouge">[0 0 ...]</code>: 각 P의 로컬 큐에 있는 G의 수</ul><p><code class="language-plaintext highlighter-rouge">scheddetail=1</code>을 추가하면 각 고루틴과 스레드의 상세 상태도 볼 수 있다.</p><h3 id="go-execution-tracer"><span class="mr-2">Go Execution Tracer</span><a href="#go-execution-tracer" class="anchor text-muted"><i class="fas fa-hashtag"></i></a></h3><p>더 정밀한 분석에는 <code class="language-plaintext highlighter-rouge">runtime/trace</code> 패키지를 사용한다.</p><div class="language-go highlighter-rouge"><div class="code-header"> <span data-label-text="Go"><i class="fas fa-code small"></i></span> <button aria-label="copy" data-title-succeed="복사되었습니다!"><i class="far fa-clipboard"></i></button></div><div class="highlight"><code><table class="rouge-table"><tbody><tr><td class="rouge-gutter gl"><pre class="lineno">1
+2
+3
+4
+5
+6
+7
+8
+9
+10
+</pre><td class="rouge-code"><pre><span class="k">import</span> <span class="s">"runtime/trace"</span>
+
+<span class="k">func</span> <span class="n">main</span><span class="p">()</span> <span class="p">{</span>
+    <span class="n">f</span><span class="p">,</span> <span class="n">_</span> <span class="o">:=</span> <span class="n">os</span><span class="o">.</span><span class="n">Create</span><span class="p">(</span><span class="s">"trace.out"</span><span class="p">)</span>
+    <span class="k">defer</span> <span class="n">f</span><span class="o">.</span><span class="n">Close</span><span class="p">()</span>
+    <span class="n">trace</span><span class="o">.</span><span class="n">Start</span><span class="p">(</span><span class="n">f</span><span class="p">)</span>
+    <span class="k">defer</span> <span class="n">trace</span><span class="o">.</span><span class="n">Stop</span><span class="p">()</span>
+
+    <span class="c">// ... 분석할 코드 ...</span>
+<span class="p">}</span>
+</pre></table></code></div></div><div class="language-bash highlighter-rouge"><div class="code-header"> <span data-label-text="Shell"><i class="fas fa-code small"></i></span> <button aria-label="copy" data-title-succeed="복사되었습니다!"><i class="far fa-clipboard"></i></button></div><div class="highlight"><code><table class="rouge-table"><tbody><tr><td class="rouge-gutter gl"><pre class="lineno">1
+</pre><td class="rouge-code"><pre><span class="nv">$ </span>go tool trace trace.out
+</pre></table></code></div></div><p>브라우저에서 각 P에서 어떤 고루틴이 언제 실행되었는지, 언제 블록되었는지 시각적으로 확인할 수 있다.</p><h2 id="스케줄러를-고려한-코드-작성"><span class="mr-2">스케줄러를 고려한 코드 작성</span><a href="#스케줄러를-고려한-코드-작성" class="anchor text-muted"><i class="fas fa-hashtag"></i></a></h2><p>스케줄러의 동작 원리를 이해하면 더 나은 동시성 코드를 작성할 수 있다.</p><h3 id="1-고루틴-수와-gomaxprocs"><span class="mr-2">1. 고루틴 수와 GOMAXPROCS</span><a href="#1-고루틴-수와-gomaxprocs" class="anchor text-muted"><i class="fas fa-hashtag"></i></a></h3><p>CPU 바운드 작업이라면 <code class="language-plaintext highlighter-rouge">GOMAXPROCS</code> 이상의 고루틴을 만들어도 실질적인 병렬성은 증가하지 않는다. 오히려 스케줄링 오버헤드만 늘어난다.</p><div class="language-go highlighter-rouge"><div class="code-header"> <span data-label-text="Go"><i class="fas fa-code small"></i></span> <button aria-label="copy" data-title-succeed="복사되었습니다!"><i class="far fa-clipboard"></i></button></div><div class="highlight"><code><table class="rouge-table"><tbody><tr><td class="rouge-gutter gl"><pre class="lineno">1
+2
+3
+4
+5
+</pre><td class="rouge-code"><pre><span class="c">// CPU 바운드 작업의 경우</span>
+<span class="n">numWorkers</span> <span class="o">:=</span> <span class="n">runtime</span><span class="o">.</span><span class="n">GOMAXPROCS</span><span class="p">(</span><span class="m">0</span><span class="p">)</span>
+<span class="k">for</span> <span class="n">i</span> <span class="o">:=</span> <span class="m">0</span><span class="p">;</span> <span class="n">i</span> <span class="o">&lt;</span> <span class="n">numWorkers</span><span class="p">;</span> <span class="n">i</span><span class="o">++</span> <span class="p">{</span>
+    <span class="k">go</span> <span class="n">cpuIntensiveWork</span><span class="p">(</span><span class="n">tasks</span><span class="p">)</span>
+<span class="p">}</span>
+</pre></table></code></div></div><h3 id="2-채널-vs-뮤텍스"><span class="mr-2">2. 채널 vs 뮤텍스</span><a href="#2-채널-vs-뮤텍스" class="anchor text-muted"><i class="fas fa-hashtag"></i></a></h3><p>채널을 통한 통신에서 고루틴이 블록되면 <code class="language-plaintext highlighter-rouge">_Gwaiting</code> 상태로 전환되어 P의 실행 큐에서 빠진다. 이는 스케줄러가 효율적으로 다른 고루틴을 실행할 수 있게 한다. 반면 <code class="language-plaintext highlighter-rouge">sync.Mutex</code>에서 짧은 시간 경합이 발생하면 스핀락으로 동작하여 컨텍스트 스위칭을 피한다.</p><div class="language-go highlighter-rouge"><div class="code-header"> <span data-label-text="Go"><i class="fas fa-code small"></i></span> <button aria-label="copy" data-title-succeed="복사되었습니다!"><i class="far fa-clipboard"></i></button></div><div class="highlight"><code><table class="rouge-table"><tbody><tr><td class="rouge-gutter gl"><pre class="lineno">1
+2
+3
+4
+5
+6
+7
+8
+9
+10
+11
+12
+</pre><td class="rouge-code"><pre><span class="c">// 채널: 고루틴이 _Gwaiting으로 전환 → 다른 G 실행 가능</span>
+<span class="n">ch</span> <span class="o">:=</span> <span class="nb">make</span><span class="p">(</span><span class="k">chan</span> <span class="kt">int</span><span class="p">)</span>
+<span class="k">go</span> <span class="k">func</span><span class="p">()</span> <span class="p">{</span>
+    <span class="n">val</span> <span class="o">:=</span> <span class="o">&lt;-</span><span class="n">ch</span>  <span class="c">// 블록 → 스케줄러가 다른 G로 전환</span>
+    <span class="n">process</span><span class="p">(</span><span class="n">val</span><span class="p">)</span>
+<span class="p">}()</span>
+
+<span class="c">// Mutex: 짧은 경합 시 스핀 → 컨텍스트 스위칭 없음</span>
+<span class="k">var</span> <span class="n">mu</span> <span class="n">sync</span><span class="o">.</span><span class="n">Mutex</span>
+<span class="n">mu</span><span class="o">.</span><span class="n">Lock</span><span class="p">()</span>
+<span class="c">// critical section</span>
+<span class="n">mu</span><span class="o">.</span><span class="n">Unlock</span><span class="p">()</span>
+</pre></table></code></div></div><h3 id="3-runtimegosched"><span class="mr-2">3. runtime.Gosched()</span><a href="#3-runtimegosched" class="anchor text-muted"><i class="fas fa-hashtag"></i></a></h3><p>명시적으로 스케줄러에 양보할 수 있지만, 대부분의 경우 필요하지 않다. 비동기 선점이 도입된 이후로는 더욱 그렇다.</p><div class="language-go highlighter-rouge"><div class="code-header"> <span data-label-text="Go"><i class="fas fa-code small"></i></span> <button aria-label="copy" data-title-succeed="복사되었습니다!"><i class="far fa-clipboard"></i></button></div><div class="highlight"><code><table class="rouge-table"><tbody><tr><td class="rouge-gutter gl"><pre class="lineno">1
+2
+3
+4
+5
+6
+7
+</pre><td class="rouge-code"><pre><span class="c">// 거의 필요 없지만, CPU 집약적 루프에서 다른 고루틴에 기회를 주고 싶을 때</span>
+<span class="k">for</span> <span class="n">i</span> <span class="o">:=</span> <span class="m">0</span><span class="p">;</span> <span class="n">i</span> <span class="o">&lt;</span> <span class="m">1e9</span><span class="p">;</span> <span class="n">i</span><span class="o">++</span> <span class="p">{</span>
+    <span class="k">if</span> <span class="n">i</span><span class="o">%</span><span class="m">1e6</span> <span class="o">==</span> <span class="m">0</span> <span class="p">{</span>
+        <span class="n">runtime</span><span class="o">.</span><span class="n">Gosched</span><span class="p">()</span>
+    <span class="p">}</span>
+    <span class="n">heavyComputation</span><span class="p">(</span><span class="n">i</span><span class="p">)</span>
+<span class="p">}</span>
+</pre></table></code></div></div><h2 id="정리"><span class="mr-2">정리</span><a href="#정리" class="anchor text-muted"><i class="fas fa-hashtag"></i></a></h2><p>Go 스케줄러의 GMP 모델은 다음과 같은 설계 원칙을 따른다:</p><ul><li>로컬 큐를 우선 사용해서 캐시 지역성을 살리고 락 경합을 줄인다<li>Work Stealing으로 P 간 부하를 균등하게 분배한다<li>Spinning Thread로 M을 깨우는 비용을 아낀다<li>비동기 선점으로 특정 고루틴이 CPU를 독점하지 못하게 한다<li>Handoff로 syscall이 다른 고루틴까지 블록하는 걸 방지한다</ul><p><code class="language-plaintext highlighter-rouge">go</code> 키워드 뒤에서 이루어지는 이러한 메커니즘 덕분에, 실제 개발자는 수만 개의 고루틴을 별다른 고민 없이 생성하고 효율적으로 활용할 수 있다.</p><h2 id="references"><span class="mr-2">References</span><a href="#references" class="anchor text-muted"><i class="fas fa-hashtag"></i></a></h2><ul><li><a href="https://docs.google.com/document/d/1TTj4T2JO42uD5ID9e89oa0sLKhJYD0Y_kqxDv3I3XMw">Go scheduler design document - Dmitry Vyukov</a><li><a href="https://github.com/golang/proposal/blob/master/design/24543-non-cooperative-preemption.md">Proposal: Non-cooperative goroutine preemption</a><li><a href="https://github.com/golang/go/blob/master/src/runtime/proc.go">Go source: runtime/proc.go</a><li><a href="https://github.com/golang/go/blob/master/src/runtime/runtime2.go">Go source: runtime/runtime2.go</a><li><a href="https://www.youtube.com/watch?v=YHRO5WQGh0k">GopherCon 2018: Kavya Joshi - The Scheduler Saga</a></ul></div><div class="post-tail-wrapper text-muted"><div class="post-meta mb-3"> <i class="far fa-folder-open fa-fw mr-1"></i> <a href='//categories/language/'>Language</a>, <a href='//categories/go/'>Go</a></div><div class="post-tags"> <i class="fa fa-tags fa-fw mr-1"></i> <a href="//tags/golang/" class="post-tag no-text-decoration" >golang</a> <a href="//tags/concurrency/" class="post-tag no-text-decoration" >concurrency</a> <a href="//tags/scheduler/" class="post-tag no-text-decoration" >scheduler</a> <a href="//tags/goroutine/" class="post-tag no-text-decoration" >goroutine</a> <a href="//tags/runtime/" class="post-tag no-text-decoration" >runtime</a></div><div class="post-tail-bottom d-flex justify-content-between align-items-center mt-3 pt-5 pb-2"><div class="license-wrapper"> 이 기사는 저작권자의 <a href="https://creativecommons.org/licenses/by/4.0/"> CC BY 4.0 </a> 라이센스를 따릅니다.</div><div class="share-wrapper"> <span class="share-label text-muted mr-1">공유하기</span> <span class="share-icons"> <a href="https://www.facebook.com/sharer/sharer.php?title=Go%20%EC%8A%A4%EC%BC%80%EC%A4%84%EB%9F%AC%20GMP%20%EB%AA%A8%EB%8D%B8%EC%97%90%20%EB%8C%80%ED%95%B4%20-%20David's%20tech%20blog&u=https%3A%2F%2Fblog.jangdaw.it%2Fposts%2Fgo-scheduler-internals%2F" data-toggle="tooltip" data-placement="top" title="Facebook" target="_blank" rel="noopener" aria-label="Facebook"> <i class="fa-fw fab fa-facebook-square"></i> </a> <a href="https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fblog.jangdaw.it%2Fposts%2Fgo-scheduler-internals%2F" data-toggle="tooltip" data-placement="top" title="Linkedin" target="_blank" rel="noopener" aria-label="Linkedin"> <i class="fa-fw fab fa-linkedin"></i> </a> <i id="copy-link" class="fa-fw fas fa-link small" data-toggle="tooltip" data-placement="top" title="링크 복사하기" data-title-succeed="링크가 복사되었습니다!"> </i> </span></div></div></div></div></div><div id="panel-wrapper" class="col-xl-3 pl-2 text-muted"><div class="access"><div id="access-lastmod" class="post"><div class="panel-heading">최근 업데이트</div><ul class="post-content pl-0 pb-1 ml-1 mt-2"><li><a href="/posts/go-scheduler-internals/">Go 스케줄러 GMP 모델에 대해</a><li><a href="/posts/localstack-and-lambda/">localstack 으로 로컬 환경에서 lambda 개발 및 테스트 환경 구축하기</a><li><a href="/posts/fly-io/">무료 사이드 프로젝트에서 Scalable 하게 프로덕션까지 fly.io 활용하기 A to Z</a></ul></div><div id="access-tags"><div class="panel-heading">인기 태그</div><div class="d-flex flex-wrap mt-3 mb-1 mr-3"> <a class="post-tag" href="/tags/golang/">golang</a> <a class="post-tag" href="/tags/aws/">aws</a> <a class="post-tag" href="/tags/concurrency/">concurrency</a> <a class="post-tag" href="/tags/deploy/">deploy</a> <a class="post-tag" href="/tags/flyio/">flyio</a> <a class="post-tag" href="/tags/goroutine/">goroutine</a> <a class="post-tag" href="/tags/lambda/">lambda</a> <a class="post-tag" href="/tags/localstack/">localstack</a> <a class="post-tag" href="/tags/paas/">PaaS</a> <a class="post-tag" href="/tags/runtime/">runtime</a></div></div></div><div id="toc-wrapper" class="pl-0 pr-4 mb-5"><div class="panel-heading pl-3 pt-2 mb-2">바로가기</div><nav id="toc"></nav></div><script src="https://cdn.jsdelivr.net/npm/tocbot@4.20.1/dist/tocbot.min.js"></script></div></div><div class="row"><div id="tail-wrapper" class="col-12 col-lg-11 col-xl-9 pl-3 pr-3 pr-xl-4 mt-5"><div id="related-posts" class="mb-2 mb-sm-4"><h3 class="pt-2 mb-4 ml-1" data-toc-skip>관련된 글</h3><div class="card-deck mb-4"><div class="card"> <a href="/posts/localstack-and-lambda/"><div class="card-body"> <em class="small" data-ts="1662130800" data-df="YYYY/MM/DD" > 2022/09/03 </em><h3 class="pt-0 mt-1 mb-3" data-toc-skip>localstack 으로 로컬 환경에서 lambda 개발 및 테스트 환경 구축하기</h3><div class="text-muted small"><p> 서론 개발하다보면 가용성이나 여타 다른 서비스의 영향을 받지 않기 위해 서버리스 운영을 고려하곤 한다. AWS의 lambda 는 standalone 에 비해 상대적으로 개발하기 간편하면서 다른 인프라 의존성을 신경쓸 일이 적고(DB 접근같은 문제는 차치하더라도) 필요에 따라 훨씬 유연하게 개발할 수 있기 때문에 특정 상황에서 많은 장점을 가지고 있...</p></div></div></a></div><div class="card"> <a href="/posts/fly-io/"><div class="card-body"> <em class="small" data-ts="1695654000" data-df="YYYY/MM/DD" > 2023/09/26 </em><h3 class="pt-0 mt-1 mb-3" data-toc-skip>무료 사이드 프로젝트에서 Scalable 하게 프로덕션까지 fly.io 활용하기 A to Z</h3><div class="text-muted small"><p> fly.io 서론 사이드 프로젝트 혹은 해커톤 등에서 열심히 코드를 작성하고 배포할 때가 되면, 항상 어떤 플랫폼 혹은 서비스를 이용하여 배포하여야 더 경제적인지, 더 나아간다면 장기적으로 관리하기 쉽고 Scale in/out 하기 쉬운지를 고려하게 된다. AWS를 사용하자니 AWS 에서 제공하는 방대한 기능은 사실 거의 필요 없고, 혹여나 잘못된...</p></div></div></a></div></div></div><div class="post-navigation d-flex justify-content-between"> <a href="//posts/fly-io/" class="btn btn-outline-primary" prompt="이전 글"><p>무료 사이드 프로젝트에서 Scalable 하게 프로덕션까지 fly.io 활용하기 A to Z</p></a><div class="btn btn-outline-primary disabled" prompt="다음 글"><p>-</p></div></div><script src="https://utteranc.es/client.js" repo="david02324/david02324.github.io" issue-term="title" crossorigin="anonymous" async> </script> <script type="text/javascript"> $(function() { const origin = "https://utteranc.es"; const iframe = "iframe.utterances-frame"; const lightTheme = "github-light"; const darkTheme = "github-dark"; let initTheme = lightTheme; if ($("html[data-mode=dark]").length > 0 || ($("html[data-mode]").length == 0 && window.matchMedia("(prefers-color-scheme: dark)").matches)) { initTheme = darkTheme; } addEventListener("message", (event) => { let theme; /* credit to <https://github.com/utterance/utterances/issues/170#issuecomment-594036347> */ if (event.origin === origin) { /* page initial */ theme = initTheme; } else if (event.source === window && event.data && event.data.direction === ModeToggle.ID) { /* global theme mode changed */ const mode = event.data.message; theme = (mode === ModeToggle.DARK_MODE ? darkTheme : lightTheme); } else { return; } const message = { type: "set-theme", theme: theme }; const utterances = document.querySelector(iframe).contentWindow; utterances.postMessage(message, origin); }); }); </script></div></div></div><div id="search-result-wrapper" class="d-flex justify-content-center unloaded"><div class="col-12 col-sm-11 post-content"><div id="search-hints"><div id="access-tags"><div class="panel-heading">인기 태그</div><div class="d-flex flex-wrap mt-3 mb-1 mr-3"> <a class="post-tag" href="/tags/golang/">golang</a> <a class="post-tag" href="/tags/aws/">aws</a> <a class="post-tag" href="/tags/concurrency/">concurrency</a> <a class="post-tag" href="/tags/deploy/">deploy</a> <a class="post-tag" href="/tags/flyio/">flyio</a> <a class="post-tag" href="/tags/goroutine/">goroutine</a> <a class="post-tag" href="/tags/lambda/">lambda</a> <a class="post-tag" href="/tags/localstack/">localstack</a> <a class="post-tag" href="/tags/paas/">PaaS</a> <a class="post-tag" href="/tags/runtime/">runtime</a></div></div></div><div id="search-results" class="d-flex flex-wrap justify-content-center text-muted mt-3"></div></div></div></div><footer><div class="container pl-lg-4 pr-lg-4"><div class="d-flex justify-content-between align-items-center text-muted ml-md-3 mr-md-3"><div class="footer-left"><p class="mb-0"> © 2026 <a href="https://github.com/david02324">David</a>. <span data-toggle="tooltip" data-placement="top" title="명시되지 않는 한 이 사이트의 블로그 게시물은 작성자의 Creative Commons Attribution 4.0 International(CC BY 4.0) 라이선스에 따라 사용이 허가되었습니다.">일부 권리 보유</span></p></div><div class="footer-right"><p class="mb-0">Powered by <a href="https://jekyllrb.com" target="_blank" rel="noopener">Jekyll</a> with <a href="https://github.com/cotes2020/jekyll-theme-chirpy" target="_blank" rel="noopener">Chirpy</a> theme.</p></div></div></div></footer><div id="mask"></div><a id="back-to-top" href="#" aria-label="back-to-top" class="btn btn-lg btn-box-shadow" role="button"> <i class="fas fa-angle-up"></i> </a><div id="notification" class="toast" role="alert" aria-live="assertive" aria-atomic="true" data-animation="true" data-autohide="false"><div class="toast-header"> <button type="button" class="ml-2 ml-auto close" data-dismiss="toast" aria-label="Close"> <span aria-hidden="true">&times;</span> </button></div><div class="toast-body text-center pt-0"><p class="pl-2 pr-2 mb-3">새 버전의 콘텐츠를 사용할 수 있습니다.</p><button type="button" class="btn btn-primary" aria-label="Update"> 업데이트 </button></div></div><script src="https://cdn.jsdelivr.net/npm/simple-jekyll-search@1.10.0/dest/simple-jekyll-search.min.js"></script> <script> SimpleJekyllSearch({ searchInput: document.getElementById('search-input'), resultsContainer: document.getElementById('search-results'), json: '/assets/js/data/search.json', searchResultTemplate: '<div class="pl-1 pr-1 pl-sm-2 pr-sm-2 pl-lg-4 pr-lg-4 pl-xl-0 pr-xl-0"> <a href="{url}">{title}</a><div class="post-meta d-flex flex-column flex-sm-row text-muted mt-1 mb-1"> {categories} {tags}</div><p>{snippet}</p></div>', noResultsText: '<p class="mt-5">검색 결과가 없습니다.</p>', templateMiddleware: function(prop, value, template) { if (prop === 'categories') { if (value === '') { return `${value}`; } else { return `<div class="mr-sm-4"><i class="far fa-folder fa-fw"></i>${value}</div>`; } } if (prop === 'tags') { if (value === '') { return `${value}`; } else { return `<div><i class="fa fa-tag fa-fw"></i>${value}</div>`; } } } }); </script> <script src="https://cdn.jsdelivr.net/combine/npm/magnific-popup@1/dist/jquery.magnific-popup.min.js,npm/lazysizes@5.3.2/lazysizes.min.js,npm/clipboard@2/dist/clipboard.min.js"></script> <script src="https://cdn.jsdelivr.net/combine/npm/dayjs@1/dayjs.min.js,npm/dayjs@1/locale/ko.min.js,npm/dayjs@1/plugin/relativeTime.min.js,npm/dayjs@1/plugin/localizedFormat.min.js"></script> <script defer src="/assets/js/dist/post.min.js"></script> <script src="https://cdn.jsdelivr.net/npm/bootstrap@4/dist/js/bootstrap.bundle.min.js"></script> <script defer src="/app.js"></script>
