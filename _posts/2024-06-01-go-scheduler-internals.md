@@ -1,6 +1,6 @@
 ---
 layout: post
-title: "Go 스케줄러 내부 동작 원리 - GMP 모델 깊이 파헤치기"
+title: "Go 스케줄러 GMP 모델에 대해"
 categories: [Language, Go]
 tags: [golang, concurrency, scheduler, goroutine, runtime]
 ---
