@@ -1,8 +1,8 @@
 ---
-layout: post
 title: "Go 스케줄러 GMP 모델에 대해"
-categories: [Language, Go]
-tags: [golang, concurrency, scheduler, goroutine, runtime]
+date: "2024-06-01"
+tags: ["golang","concurrency","scheduler","goroutine","runtime"]
+issue: 5
 ---
 
 최근 회사에서 Golang 을 활발하게 사용하고 있는데, Go 언어의 가장 강력한 특징 중 하나는 고루틴(goroutine)을 통한 경량 동시성이다. `go` 키워드 하나로 수천, 수만 개의 동시 작업을 생성할 수 있는 것은 Go 런타임의 스케줄러 덕분이다. 공부 차원에서 이 글에서는 Go 스케줄러의 핵심인 GMP 모델의 내부 동작 원리를 살펴보고 정리한다.
@@ -86,7 +86,7 @@ type p struct {
 
 P의 개수는 `GOMAXPROCS`로 설정되며, 기본값은 사용 가능한 CPU 코어 수다.
 
-![](../assets/img/go-scheduler-internals/gmp-model.svg)
+![](/images/go-scheduler-internals/gmp-model.svg)
 
 ## 스케줄링 루프
 
@@ -159,7 +159,7 @@ func stealWork(pp *p) (gp *g, inheritTime bool) {
 
 훔쳐올 때는 대상 P 로컬 큐의 **절반**을 가져온다. 하나만 가져오면 금방 다시 훔치러 가야 하고, 전부 가져오면 원래 P가 굶주리기 때문이다.
 
-![](../assets/img/go-scheduler-internals/work-stealing.svg)
+![](/images/go-scheduler-internals/work-stealing.svg)
 
 ## Spinning Thread
 
@@ -249,7 +249,7 @@ func exitsyscall() {
 }
 ```
 
-![](../assets/img/go-scheduler-internals/syscall-handoff.svg)
+![](/images/go-scheduler-internals/syscall-handoff.svg)
 
 ## 실전에서의 스케줄러 관찰
 

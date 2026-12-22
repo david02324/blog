@@ -1,8 +1,8 @@
 ---
-layout: post
-title: localstack 으로 로컬 환경에서 lambda 개발 및 테스트 환경 구축하기
-categories: [Infra, AWS, lambda]
-tags: [aws, lambda, serverless, test, localstack, golang]
+title: "localstack 으로 로컬 환경에서 lambda 개발 및 테스트 환경 구축하기"
+date: "2022-09-03"
+tags: ["aws","lambda","serverless","test","localstack","golang"]
+issue: 3
 ---
 
 # 서론
@@ -29,7 +29,7 @@ AWS의 lambda 는 standalone 에 비해 상대적으로 개발하기 간편하�
 
 [Localstack](https://localstack.cloud/)은 클라우드 환경(주로 AWS)을 로컬에서 직졉 재현하여, 테스트 가능하게 해주는 오픈 소스이다. 사용할 수 있는 AWS 서비스로는 [여기](https://docs.localstack.cloud/aws/feature-coverage/)에 나열되어 있는데, 무료로도 대부분의 다양한 서비스들을 사용할 수 있고 한달에 28$ 내고 사용하는 Pro는 훨씬 더 다양한 기능을 사용할 수 있다. Localstack 을 몰랐다면 이 글을 통해 알게 된 것 만으로도 수확이 있다!
 
-![lambda features](../assets/img/localstack-and-lambda/lambda.png){: width="50%"}
+![lambda features](/images/localstack-and-lambda/lambda.png){: width="50%"}
 _lambda features_
 
 이번에 눈여겨 볼 부분은 [lambda](https://docs.localstack.cloud/localstack/coverage/#lambda)와 dynamodb 및 stream 이고 람다의 경우 기본적인 기능은 물론 Pro 를 사용하면 Layer 등을 붙여볼 수도 있다.
@@ -142,7 +142,7 @@ localstack 도커 컨테이너는 별 설정 없이 상당히 직관적으로 �
 
 이제 터미널에서 `docker-compose up` 을 통해 실행시킨다.
 
-![containers](../assets/img/localstack-and-lambda/containers.png)
+![containers](/images/localstack-and-lambda/containers.png)
 
 그러면 이미지를 다운받고 조금 뒤 이렇게 컨테이너가 올라간다. 이제 로컬 컴퓨터에서 AWS 서비스가 올라가 있다. 해당 로컬스택을 사용하는 방법은, aws-cli 를 통해서 할 수 있다. 이때 `endpoint-url` 옵션을 `localhost:4566` 으로 주기만 하면 된다.
 
@@ -199,7 +199,7 @@ deploy-lambda:
 		--endpoint-url http://localhost:4566
 ```
 
-![lambda-deploy](../assets/img/localstack-and-lambda/lambda-deploy.png)
+![lambda-deploy](/images/localstack-and-lambda/lambda-deploy.png)
 _table response_
 
 혹시나 잘못 배포하거나 이상하다면 `delete-function` 명령어를 통해 제거할 수 있다. 이것도 나중을 위해 먼저 추가해 놓는다.
@@ -228,20 +228,20 @@ create-event-source-mapping:
 
 스트림 arn이 테이블 생성 시점에 따라 바뀌어서 중간에 한번 가져와 주어야 하는 번거로움이 있다.
 
-![event-source-mapping](../assets/img/localstack-and-lambda/event-source-mapping.png)
+![event-source-mapping](/images/localstack-and-lambda/event-source-mapping.png)
 _table response_
 
 실행하면 매핑도 완료되었다.
 
-![memo-insert](../assets/img/localstack-and-lambda/memo-insert.png)
+![memo-insert](/images/localstack-and-lambda/memo-insert.png)
 
 이제 [DynamoDB Admin](http://localhost:8001) 에 가서 메모를 집어넣어 본다.
 
-![docker-log](../assets/img/localstack-and-lambda/docker-log.png)
+![docker-log](/images/localstack-and-lambda/docker-log.png)
 
 그리고 도커 로그를 보면 잘 Invoke 된 것을 확인할 수 있다(필자는 로그를 찍었다)
 
-![es-result](../assets/img/localstack-and-lambda/es-result.png)
+![es-result](/images/localstack-and-lambda/es-result.png)
 
 실제로 Elasticsearch도 확인해보면 잘 들어가 있다.
 
@@ -271,7 +271,7 @@ func TestCreate(t *testing.T) {
 }
 ```
 
-![test-code](../assets/img/localstack-and-lambda/test-code.png)
+![test-code](/images/localstack-and-lambda/test-code.png)
 
 ## 추가적인 디테일
 

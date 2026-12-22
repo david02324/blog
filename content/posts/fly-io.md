@@ -1,11 +1,11 @@
 ---
-layout: post
-title: 무료 사이드 프로젝트에서 Scalable 하게 프로덕션까지 fly.io 활용하기 A to Z
-categories: [Infra]
-tags: [flyio, deploy, PaaS]
+title: "무료 사이드 프로젝트에서 Scalable 하게 프로덕션까지 fly.io 활용하기 A to Z"
+date: "2023-09-26"
+tags: ["flyio","deploy","PaaS"]
+issue: 4
 ---
 
-![](../assets/img/fly-io/flyio-logo.png)_fly.io_
+![](/images/fly-io/flyio-logo.png)_fly.io_
 
 # 서론
 
@@ -31,11 +31,11 @@ Heroku 를 버리고 다른 플랫폼들을 함께 찾아보고 있을 때, 내�
 
 여러가지를 써놓았지만, 가장 관심이 있는 부분은 역시 가격일 것이다. 23년 9월 기준 fly.io 에서 제공하고 있는 [무료 사용량](https://fly.io/docs/about/pricing/#free-allowances)은 다음과 같다.
 
-![](../assets/img/fly-io/free-allowance.png)_무료 제공량_
+![](/images/fly-io/free-allowance.png)_무료 제공량_
 
 최대 3개의 작은 인스턴스와 160GB 의 Outbound 데이터 전송량(Inbound 는 무료)을 제공한다. 이는 작은 사이드 프로젝트를 배포하기에 아주 충분하다고 생각된다.
 
-![](../assets/img/fly-io/no-payment.png)_추가로 23-09 기준 월 5달러 미만의 요금은 과금되지 않는다_
+![](/images/fly-io/no-payment.png)_추가로 23-09 기준 월 5달러 미만의 요금은 과금되지 않는다_
 
 # 첫 배포하기
 
@@ -70,7 +70,7 @@ func main() {
 
 빌드 후 실행 파일을 실행해 보면 `/ping` 요청에 대해 잘 응답하는것을 확인할 수 있다.
 
-![](../assets/img/fly-io/execute-binary.png)_실행 모습_
+![](/images/fly-io/execute-binary.png)_실행 모습_
 
 ## 도커파일 작성
 
@@ -98,11 +98,11 @@ EXPOSE 8080
 
 이제 [fly.io](https://fly.io)에서 회원가입을 진행해주고, 카드를 하나 등록해준다.
 
-![](../assets/img/fly-io/add-payment-method.png)
+![](/images/fly-io/add-payment-method.png)
 
 *무료 사용량을 사용하기 위해서 카드 등록이 필요하다. 유료 사용분을 사용하려고 하면 경고가 나오기 때문에 경험상 원치 않는 과금이 진행된 적은 없었다*
 
-![](../assets/img/fly-io/plan-hobby.png)_카드 등록을 마치고 hobby 플랜으로 변경된 모습_
+![](/images/fly-io/plan-hobby.png)_카드 등록을 마치고 hobby 플랜으로 변경된 모습_
 
 여기까지 진행했으면, 이제 작성한 프로젝트를 배포한다. fly.io 플랫폼에서 할 수 있는 거의 모든 작업들은 `fly ctl` 을 통해 이루어진다.
 
@@ -122,31 +122,31 @@ curl -L https://fly.io/install.sh | sh
 
 `fly launch`
 
-![](../assets/img/fly-io/fly-launch.png){: width="70%"}
+![](/images/fly-io/fly-launch.png){: width="70%"}
 
 프로젝트 이름과, 리전 등을 묻는다. 2023-09 기준 서울 리전은 없고, 가장 가까운 **Tokyo, Japan (nrt)** 리전을 선택했다.
 
-![](../assets/img/fly-io/fly-launch-2.png){: width="70%"}
+![](/images/fly-io/fly-launch-2.png){: width="70%"}
 
 여기서 postgresql DB 를 바로 붙일지 묻는데, 여기서 y 를 택하면, secret 환경 변수 `DATABASE_URL` 에 postgresql 엔드포인트가 지정된다. 필요에 따라 지정하면 되겠다. 필자는 일단 붙이지 않았다.
 
-![](../assets/img/fly-io/fly-launch-3.png){: width="70%"}
+![](/images/fly-io/fly-launch-3.png){: width="70%"}
 
 몇가지 선택을 완료하면 해당 선택 내용을 바탕으로 `fly.toml` 을 생성해준다. 그리고 즉시 배포할지 묻는데, y 를 택하겠다.
 
 이후 조금 기다리면, fly.io 의 remote builder 를 통해 dockerfile 을 빌드하고, 실행해준다. 첫 배포 시 ip 를 할당해주고, 머신을 띄우느라 조금 더 오래걸린다.
 
-![](../assets/img/fly-io/fly-launch-done.png){: width="70%"}
+![](/images/fly-io/fly-launch-done.png){: width="70%"}
 
 배포가 완료되면 바로 해당 어플리케이션에 진입할 수 있는 엔드포인트가 **https://{projectName}.fly.dev/** 형태로 제공된다.
 
-![](../assets/img/fly-io/deploy-done.png)
+![](/images/fly-io/deploy-done.png)
 
 접속해보면 잘 동작하는것을 확인할 수 있다.
 
 홈페이지 대시보드에 접속해보면, 내가 배포한 프로젝트가 생성되어 있는것을 볼 수 있는데 이를 선택하면 배포한 프로젝트의 실시간 로그나 지표, 인스턴스 개수 및 스케일 등을 확인할 수 있다.
 
-![](../assets/img/fly-io/fly-dashboard.png)
+![](/images/fly-io/fly-dashboard.png)
 
 이후 배포에서는 간단하게 `fly deploy` 명령어를 사용하면 로컬 파일들을 기준으로 배포가 진행된다.
 
@@ -154,7 +154,7 @@ curl -L https://fly.io/install.sh | sh
 
 처음 배포 시 **https://{projectName}.fly.dev/** 형태의 고정된 도메인을 받게 되는데, 원하는 도메인을 추가하기 위해서는 fly ctl 의 [fly certs 커맨드](https://fly.io/docs/flyctl/certs-add/) 혹은 홈페이지 대시보드에서 추가할 수 있다.
 
-![](../assets/img/fly-io/add-domain.png)_홈페이지 대시보드에서 도메인 추가_
+![](/images/fly-io/add-domain.png)_홈페이지 대시보드에서 도메인 추가_
 
 *기본적으로 부여해주는 도메인을 해제하는 방법은 찾지 못했다. 필자의 경우 기본 도메인으로 접근 시 추가한 도메인으로 리다이렉트 하는 코드를 하드코딩하는 방식으로 우회했다. 더 좋은 방법이 있다면 댓글로 남겨주시면 감사합니다!*
 
@@ -207,11 +207,11 @@ fly.toml 을 이용하여 development, production stage 를 간단하게 분리�
 
 ## Grafana
 
-![](../assets/img/fly-io/grafana-icon.png)
+![](/images/fly-io/grafana-icon.png)
 
 배포 시점부터 grafana 를 달아준다. Dashboard >> project >> Metrics >> 우 상단 Grafana 아이콘을 선택하면 들어갈 수 있다.
 
-![](../assets/img/fly-io/grafana.png)
+![](/images/fly-io/grafana.png)
 
 ## Scale in/out
 
@@ -219,17 +219,17 @@ fly.toml 을 이용하여 development, production stage 를 간단하게 분리�
 
 먼저 `fly scale show` 를 통해 현재 머신 수를 확인한다.
 
-![](../assets/img/fly-io/scale-show.png){: width="70%"}
+![](/images/fly-io/scale-show.png){: width="70%"}
 
 위에서 본 fly.toml 의 processes 를 통해 프로세스를 나누어 두었다면, 단순 app 이 아니라 프로세스별로 표시될 것이다.
 
 아주 간단하게 그냥 기본 프로세스의 머신 수를 조정하고 싶다면 `fly scale count` 를 사용하면 된다. fly.io 에서는 3개 머신까지 무료로 제공하므로, ping-go 의 app 프로세스를 3개로 늘려보겠다.
 
-![](../assets/img/fly-io/scale-out.png){: width="70%"}
+![](/images/fly-io/scale-out.png){: width="70%"}
 
 간단하게 `fly scale count 3` 하면 된다. 몇 초 안걸려서 새로운 인스턴스가 뜬걸 확인할 수 있다.
 
-![](../assets/img/fly-io/scale-out-done.png){: width="70%"}
+![](/images/fly-io/scale-out-done.png){: width="70%"}
 
 간단하게는 이렇게 수동으로 scaling 할 수 있다.
 
@@ -251,13 +251,13 @@ fly.toml 을 이용하여 development, production stage 를 간단하게 분리�
 
 `fly secrets --app {projectName} set ENV=VALUE` 형태로 사용할 수 있다.
 
-![](../assets/img/fly-io/secrets-set.png){: width="70%"}
+![](/images/fly-io/secrets-set.png){: width="70%"}
 
 다만 secrets 을 변경하면 바로 어플리케이션이 재배포되기 때문에, 이를 피하고 싶다면 `--stage` 플래그를 추가하면 된다. 이러면 다음 배포때부터 적용된다.
 
 환경 변수 적용 이후 `fly secrets --app {projectName} list` 를 통해 적용된 환경 변수명과 갱신 시점을 확인할 수 있다.
 
-![](../assets/img/fly-io/secrets-done.png){: width="70%"}
+![](/images/fly-io/secrets-done.png){: width="70%"}
 
 # 써봄직한 기능들
 
@@ -272,11 +272,11 @@ fly.toml 을 이용하여 development, production stage 를 간단하게 분리�
 
 먼지 `fly postgres create` 를 통해 Postgres cluster 를 생성한다.
 
-![](../assets/img/fly-io/fly-postgres-create.png){: width="70%"}
+![](/images/fly-io/fly-postgres-create.png){: width="70%"}
 
 개인적으로 DB 는 넉넉한 스펙을 선호하지만, 과금을 원치 않는다면 가장 작은 스펙으로 배포한다.
 
-![](../assets/img/fly-io/postgres-done.png){: width="70%"}
+![](/images/fly-io/postgres-done.png){: width="70%"}
 
 DB 생성 후 접근은 크게 3가지 방법이 있다.
 
@@ -295,11 +295,11 @@ DB 생성 후 접근은 크게 3가지 방법이 있다.
 
 단순 key/value store 부터 pub/sub message broker 등 다양한 역할을 수행하는 Redis 또한 fly 에서 지원한다. `fly redis create` 를 통해 아주~ 간단하게 작은 무료 redis 노드를 하나 얻을 수 있다.
 
-![](../assets/img/fly-io/redis-create.png){: width="70%"}
+![](/images/fly-io/redis-create.png){: width="70%"}
 
 이 redis 도 postgresql 과 비슷하게 `fly redis connect` 로 직접 터미널에서 접근하거나 `redis://{username}:{password}@[{ipv6 address}]:{port}` 포멧을 통해 외부에서 접근할 수 있다.
 
-![](../assets/img/fly-io/redis-connect.png){: width="70%"}
+![](/images/fly-io/redis-connect.png){: width="70%"}
 
 다만 이 redis 는 upstash 에서 제공하는 redis 인스턴스로, 2023-09 기준 fly.io 의 experimental 기능이라서 production 에는 사용하는것이 권장되지 않는다.
 
