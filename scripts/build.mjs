@@ -10,7 +10,7 @@ import { IMAGES_DIR, parsePost, POSTS_DIR, ROOT } from "./lib.mjs";
 
 const SITE = {
   url: "https://blog.jangdaw.it",
-  title: "David's tech blog",
+  title: "AI 대신 타이핑",
   tagline: "개발하며 배우는 것들을 기록합니다",
   author: "장다윗",
   resume: "https://jangdaw.it",

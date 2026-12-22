@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 722 196" width="722" height="196" role="img" aria-label="Work stealing: 큐가 빈 P1이 P2 로컬 큐의 절반을 가져간다">
+  <title>Work stealing: 큐가 빈 P1이 P2 로컬 큐의 절반을 가져간다</title>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#1d1c1a"/>
+    </marker>
+  </defs>
+  <g font-family='"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR","Helvetica Neue",Arial,sans-serif' font-size="13" fill="#1d1c1a">
+    <text x="30" y="30" text-anchor="start" fill="#6a655b" font-size="12" font-weight="400">훔치기 전</text>
+    <text x="386" y="30" text-anchor="start" fill="#6a655b" font-size="12" font-weight="400">훔친 뒤</text>
+    <line x1="356" y1="18" x2="356" y2="176" stroke="#1d1c1a" stroke-width="1.5" stroke-dasharray="5 4"/>
+    <rect x="30" y="44" width="130" height="84" rx="6" fill="none" stroke="#1d1c1a" stroke-width="1.5"/>
+    <text x="42" y="66" text-anchor="start" fill="#1d1c1a" font-size="14" font-weight="700">P1</text>
+    <text x="148" y="66" text-anchor="end" fill="#6a655b" font-size="12" font-weight="400">비어 있음</text>
+    <rect x="180" y="44" width="156" height="84" rx="6" fill="none" stroke="#1d1c1a" stroke-width="1.5"/>
+    <text x="192" y="66" text-anchor="start" fill="#1d1c1a" font-size="14" font-weight="700">P2</text>
+    <text x="324" y="66" text-anchor="end" fill="#6a655b" font-size="12" font-weight="400"></text>
+    <circle cx="208" cy="98" r="13" fill="#f6f5f0" stroke="#1d1c1a" stroke-width="1.5"/>
+    <text x="208" y="102.5" text-anchor="middle" fill="#1d1c1a" font-size="12" font-weight="600">G</text>
+    <circle cx="242" cy="98" r="13" fill="#f6f5f0" stroke="#1d1c1a" stroke-width="1.5"/>
+    <text x="242" y="102.5" text-anchor="middle" fill="#1d1c1a" font-size="12" font-weight="600">G</text>
+    <circle cx="276" cy="98" r="13" fill="#f6f5f0" stroke="#1d1c1a" stroke-width="1.5"/>
+    <text x="276" y="102.5" text-anchor="middle" fill="#1d1c1a" font-size="12" font-weight="600">G</text>
+    <circle cx="310" cy="98" r="13" fill="#f6f5f0" stroke="#1d1c1a" stroke-width="1.5"/>
+    <text x="310" y="102.5" text-anchor="middle" fill="#1d1c1a" font-size="12" font-weight="600">G</text>
+    <rect x="386" y="44" width="130" height="84" rx="6" fill="none" stroke="#1d1c1a" stroke-width="1.5"/>
+    <text x="398" y="66" text-anchor="start" fill="#1d1c1a" font-size="14" font-weight="700">P1</text>
+    <text x="504" y="66" text-anchor="end" fill="#6a655b" font-size="12" font-weight="400"></text>
+    <circle cx="414" cy="98" r="13" fill="#d5dde9" stroke="#1f3b63" stroke-width="1.5"/>
+    <text x="414" y="102.5" text-anchor="middle" fill="#1f3b63" font-size="12" font-weight="600">G</text>
+    <circle cx="448" cy="98" r="13" fill="#d5dde9" stroke="#1f3b63" stroke-width="1.5"/>
+    <text x="448" y="102.5" text-anchor="middle" fill="#1f3b63" font-size="12" font-weight="600">G</text>
+    <rect x="536" y="44" width="156" height="84" rx="6" fill="none" stroke="#1d1c1a" stroke-width="1.5"/>
+    <text x="548" y="66" text-anchor="start" fill="#1d1c1a" font-size="14" font-weight="700">P2</text>
+    <text x="680" y="66" text-anchor="end" fill="#6a655b" font-size="12" font-weight="400"></text>
+    <circle cx="564" cy="98" r="13" fill="#f6f5f0" stroke="#1d1c1a" stroke-width="1.5"/>
+    <text x="564" y="102.5" text-anchor="middle" fill="#1d1c1a" font-size="12" font-weight="600">G</text>
+    <circle cx="598" cy="98" r="13" fill="#f6f5f0" stroke="#1d1c1a" stroke-width="1.5"/>
+    <text x="598" y="102.5" text-anchor="middle" fill="#1d1c1a" font-size="12" font-weight="600">G</text>
+    <path d="M276 118 C 250 168, 130 168, 96 118" fill="none" stroke="#1d1c1a" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+    <text x="186" y="176" text-anchor="middle" fill="#6a655b" font-size="12" font-weight="400">큐의 절반을 가져간다</text>
+  </g>
+</svg>
