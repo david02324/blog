@@ -86,7 +86,7 @@ type p struct {
 
 P의 개수는 `GOMAXPROCS`로 설정되며, 기본값은 사용 가능한 CPU 코어 수다.
 
-![](/images/go-scheduler-internals/gmp-model.svg)
+![GMP 모델: P가 로컬 큐를 가지고, M이 P를 잡아 G를 실행한다](/images/go-scheduler-internals/gmp.svg)
 
 ## 스케줄링 루프
 
@@ -159,7 +159,7 @@ func stealWork(pp *p) (gp *g, inheritTime bool) {
 
 훔쳐올 때는 대상 P 로컬 큐의 **절반**을 가져온다. 하나만 가져오면 금방 다시 훔치러 가야 하고, 전부 가져오면 원래 P가 굶주리기 때문이다.
 
-![](/images/go-scheduler-internals/work-stealing.svg)
+![Work stealing: 큐가 빈 P1이 P2 로컬 큐의 절반을 가져간다](/images/go-scheduler-internals/stealing.svg)
 
 ## Spinning Thread
 
@@ -249,7 +249,7 @@ func exitsyscall() {
 }
 ```
 
-![](/images/go-scheduler-internals/syscall-handoff.svg)
+![시스템 콜 handoff: M1이 커널에서 막히면 P는 M2로 넘어가 다음 G를 실행한다](/images/go-scheduler-internals/handoff.svg)
 
 ## 실전에서의 스케줄러 관찰
 
