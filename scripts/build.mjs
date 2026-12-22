@@ -1,5 +1,7 @@
 // Builds the site in dist/ from content/. Needs no network access.
 
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import hljs from "highlight.js";
@@ -15,6 +17,10 @@ const SITE = {
   github: "https://github.com/david02324",
 };
 const DIST = path.join(ROOT, "dist");
+
+// Browsers keep the stylesheet for hours. Its address changes whenever its
+// contents do, so a new design shows up on the next page load.
+const STYLE_VERSION = createHash("sha1").update(readFileSync(path.join(ROOT, "src", "style.css"))).digest("hex").slice(0, 10);
 
 const escapeHtml = (text) =>
   String(text).replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[char]);
@@ -111,7 +117,7 @@ function layout({ title, description, pathname, body, type = "website", head = "
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Nanum+Gothic+Coding:wght@400;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="/style.css" />
+<link rel="stylesheet" href="/style.css?v=${STYLE_VERSION}" />
 ${head}</head>
 <body>
 <a class="skip" href="#content">본문으로 건너뛰기</a>
